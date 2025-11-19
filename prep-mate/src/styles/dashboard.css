@@ -1,0 +1,332 @@
+/* ==============================
+   DASHBOARD-SPECIFIC STYLES
+   ============================== */
+
+/* Note: Global layout styles (body, html, .App, nav) are now in layout.css */
+/* Dashboard Theme Variables */
+:root {
+  --bg: rgb(10, 0, 0) !important;
+  --text: white !important;
+  --box-shadow: 0px 5px 5px 0px rgba(161, 0, 0, 0.766) !important;
+  --general-shadow: 0px 1px 10px rgba(166, 164, 164, 0.268) !important;
+  --inputBack: white !important;
+  --inputText: black !important;
+
+  /* landing theme (pink → blue) — used for nav / topic glow */
+  --theme-pink: 199,63,197;    /* rgb(199,63,197) */
+  --theme-blue: 79,182,255;    /* rgb(79,182,255) */
+
+  /* handy gradient stops */
+  --theme-grad: linear-gradient(90deg, rgba(var(--theme-pink),1) 0%, rgba(var(--theme-blue),1) 100%);
+  --theme-glow-pink: rgba(var(--theme-pink),0.16);
+  --theme-glow-blue: rgba(var(--theme-blue),0.16);
+}
+
+.selected-dark {
+  --selectText: white;
+  --selectBG: black;
+}
+
+/* navbar hover / active using landing pink→blue */
+nav a, nav .nav-link {
+  transition: background 220ms ease, box-shadow 220ms ease, color 180ms ease;
+  position: relative;
+  z-index: 1;
+}
+
+nav a:hover, nav .nav-link:hover {
+  background: linear-gradient(90deg, rgba(var(--theme-pink),0.06), rgba(var(--theme-blue),0.06));
+  box-shadow: 0 8px 26px rgba(var(--theme-blue),0.06), 0 4px 14px rgba(var(--theme-pink),0.04);
+  border-radius: 8px;
+  color: #fff;
+}
+
+nav a.active, nav .nav-link.active {
+  background: linear-gradient(90deg, rgba(var(--theme-pink),0.12), rgba(var(--theme-blue),0.12));
+  box-shadow: 0 10px 36px rgba(var(--theme-blue),0.10), 0 6px 20px rgba(var(--theme-pink),0.06);
+}
+
+/* Main card safe guard */
+#mainCard {
+  box-sizing: border-box;
+}
+
+/* Dashboard intro section - Modern compact hero */
+#intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;      /* horizontal center */
+  text-align: center;
+  width: 100%;
+  min-height: 55vh;
+  padding: 0 1rem;
+  gap: 0.35rem;
+}
+
+/* Dashboard welcome heading */
+#intro > * {
+  font-size: clamp(2.4rem, 5vw, 3.2rem);
+  line-height: 1.05;
+  font-weight: 600;
+  margin-bottom: 0;
+  letter-spacing: -0.01em;
+}
+
+/* Hero overview section */
+#heroOverview {
+  padding: 0 !important;
+  max-width: 760px;
+  text-align: center;
+}
+
+#heroOverview p {
+  margin: 0 !important;
+  line-height: 1.45;
+}
+
+/* Dashboard subtitle/msg */
+#msg {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: var(--text);
+  font-size: clamp(0.95rem, 2vw, 1.05rem);
+  margin-top: 0.15rem;
+  margin-bottom: 4px !important; /* was large; force small gap */
+  padding-bottom: 0 !important;
+  font-weight: 300;
+  letter-spacing: 0;
+  opacity: 0.85;
+  line-height: 1.35;
+  max-width: 600px;
+}
+
+#msg h4 {
+  font-weight: 300;
+  font-style: italic;
+  margin: 0;
+  font-size: clamp(0.95rem, 2vw, 1.05rem);
+  line-height: 1.35;
+}
+
+#continueSelect {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  letter-spacing: 0.1rem;
+  margin-top: 1rem;
+  width: 22.5rem;
+  padding: 0.4rem 0.4rem;
+  background-color: var(--inputBack);
+  border-radius: 1rem;
+  border: none;
+  color: var(--inputText);
+  font-weight: 600;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: opacity 200ms ease-out;
+  box-shadow: var(--general-shadow); /* Soft shadow */
+}
+#continueSelect:hover{
+  opacity: 0.88;
+  transition: opacity 200ms ease-out;
+  
+}
+
+/* Prompt 1 — clone landing CTA design exactly */
+#interviewOptions button,
+#interviewOptions .interviewBtn,
+#interviewOptions .btn-primary {
+  appearance: none !important;
+  border: none !important;
+  color: #fff !important;
+  background: linear-gradient(135deg, #00bfff 0%, #00b4ff 45%, #009dff 100%) !important;
+  padding: 0 28px !important;
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em !important;
+  transition: transform 300ms cubic-bezier(0.25, 1, 0.5, 1), box-shadow 300ms cubic-bezier(0.25, 1, 0.5, 1), opacity 200ms cubic-bezier(0.25, 1, 0.5, 1) !important;
+  box-shadow: 0 10px 35px rgba(0, 157, 255, 0.35), inset 0 0 0 1px rgba(255,255,255,0.06) !important;
+  height: 48px !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 !important;
+  backface-visibility: hidden !important;
+  transform: translateZ(0) !important;
+  will-change: transform, box-shadow !important;
+}
+
+#interviewOptions button:hover,
+#interviewOptions .interviewBtn:hover,
+#interviewOptions .btn-primary:hover {
+  transform: translateY(-2px) scale(1.02) translateZ(0) !important;
+  box-shadow: 0 14px 42px rgba(0, 191, 255, 0.3) !important;
+  text-shadow: 0 0 12px rgba(180, 200, 255, 0.6) !important;
+  animation: subtlePulseInterview 1400ms cubic-bezier(0.25, 1, 0.5, 1) infinite alternate !important;
+}
+
+@keyframes subtlePulseInterview {
+  0% { transform: translateY(0) scale(1); }
+  100% { transform: translateY(-1px) scale(1.02); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #interviewOptions button:hover,
+  #interviewOptions .interviewBtn:hover,
+  #interviewOptions .btn-primary:hover {
+    animation: none !important;
+  }
+}
+
+/* Prompt 2 — spacing below paragraph before CTA */
+#interviewOptions {
+  margin-top: 25px !important; /* small consistent gap */
+}
+
+#topics1 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2rem;
+}
+#topics2 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 2.5rem;
+  margin-top: 0.5rem;
+}
+.topicCard{
+  letter-spacing: 0.15rem;
+  font-size: 1rem;
+  padding: 8px 14px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  background: var(--bg); 
+  margin: 4px;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.3); /* Light border for glass edge */
+  box-shadow: var(--general-shadow);
+  cursor: pointer;
+}
+.topicCard:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.45),
+    0 0 24px rgba(199, 63, 197, 0.15),
+    0 0 32px rgba(79, 182, 255, 0.15);
+}
+
+.topicCard.selected-light {
+  background: rgb(79, 170, 255);
+  color: white;
+}
+
+.topicCard.selected-dark {
+  background: linear-gradient(135deg, rgba(255, 182, 193, 0.9), rgba(173, 216, 230, 0.9));
+  color: #ffffff;
+  border: none;
+  box-shadow:
+    0 8px 24px rgba(79, 182, 255, 0.25),
+    0 0 36px rgba(199, 63, 197, 0.15);
+}
+svg {
+  margin-left: 0.3rem;
+  color: var(--inputText);
+}
+
+/* DSA section alignment fix */
+.dsa-section {
+  width: 100%;
+  max-width: 1100px;
+  margin: 4rem auto;
+  text-align: center;
+}
+
+/* Keep all buttons and topic cards centered within layout */
+button, .topic-card, .topicCard {
+  margin: 0.5rem;
+}
+
+/* Prompt 1 — restore hero centering */
+#intro,
+section#mainCard {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;      /* horizontal center */
+  justify-content: center !important;  /* vertical center */
+  text-align: center !important;
+  width: 100%;
+  box-sizing: border-box;
+  /* keep min-height high so it visually centers like before */
+  min-height: 10vh !important;
+  height: 10rem !important;
+  margin-top: 3.5rem !important;
+}
+
+/* Prompt 2 — ensure hero uses natural centered height */
+section#mainCard {
+  min-height: 72vh !important; /* restores original large hero feel */
+  height: auto !important;
+}
+
+/* Prompt 3 — only reduce gap between subtitle and overview */
+#msg { 
+  margin-bottom: 6px !important;
+  padding-bottom: 0 !important;
+}
+
+#heroOverview {
+  margin-top: 6px !important;
+  margin-bottom: 14px !important; /* small gap before CTA */
+}
+#heroOverview p { margin: 0 !important; line-height: 1.45; }
+
+/* Responsive adjustments for Dashboard hero */
+@media (max-width: 768px) {
+  #intro {
+    gap: 0.3rem;
+    padding: 0 0.75rem;
+  }
+
+  #msg {
+    padding: 0 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  #intro {
+    gap: 0.25rem;
+    padding: 0 0.5rem;
+  }
+}
+
+/* Prompt 1 — tighten DSA section vertical spacing */
+#dsaSection {
+  width: 100%;
+  max-width: 1200px;
+  margin: 32px auto 0 !important;   /* remove large bottom margin */
+  padding: 0 12px !important;       /* keep reduced horizontal padding */
+  box-sizing: border-box;
+}
+@media (max-width: 800px) {
+  #dsaSection { padding: 0 10px !important; }
+}
+
+/* Prompt 2 — pull topic grid closer to subtext */
+#dsaTopics {
+  margin-top: 8px !important;      /* was 18–22px */
+  gap: 20px !important;            /* keep consistent spacing between cards */
+}
+
+/* Prompt 3 — refine spacing before CTA */
+#dsaStartWrap {
+  margin-top: 22px !important;     /* moderate gap below topics */
+}
+

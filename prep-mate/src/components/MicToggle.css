@@ -1,0 +1,50 @@
+/* Apple-style mic toggle - minimal CSS, no theme changes */
+.mic-toggle {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  outline: none;
+  transition: opacity 0.2s ease;
+}
+
+.mic-toggle:focus-visible {
+  outline: 2px solid rgba(79, 182, 255, 0.6);
+  outline-offset: 2px;
+  border-radius: 16px;
+}
+
+.mic-toggle.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.track {
+  width: 46px;
+  height: 26px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  position: relative;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  transition: background 180ms ease;
+}
+
+.thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  transition: all 180ms ease;
+  background: linear-gradient(180deg, #ffffff, #e0e0e0);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.mic-toggle.on .track {
+  background: linear-gradient(90deg, #2db9ff, #7a57ff);
+}
+
+.mic-toggle.on .thumb {
+  left: 22px;
+}

@@ -1,0 +1,17 @@
+{
+  "name": "prepmate",
+  "version": "1.0.0",
+  "description": "AI-Powered Interview Preparation Platform",
+  "scripts": {
+    "dev": "concurrently \"cd Backend && npm run dev\" \"cd prep-mate && npm run dev\"",
+    "install:all": "cd Backend && npm install && cd ../prep-mate && npm install",
+    "build": "cd prep-mate && npm run build",
+    "start": "./start-app.sh"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "keywords": ["interview", "preparation", "ai", "react", "nodejs"],
+  "author": "PrepMate Team",
+  "license": "MIT"
+}

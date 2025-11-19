@@ -1,0 +1,470 @@
+/* ========== INTERVIEW PAGE CORE LAYOUT ========== */
+
+/* --- Hero --- */
+.interview-hero {
+  text-align: left;
+  margin: 2rem 0 2rem 4rem;
+  max-width: 80%;
+}
+
+.interview-hero h1 {
+  font-size: 2.4rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.03rem;
+  margin-bottom: 0.75rem;
+}
+
+.interview-hero p {
+  color: #cfcfcf;
+  font-size: 1rem;
+  line-height: 1.6;
+  max-width: 70%;
+}
+
+/* --- Layout Container --- */
+#interviewContainer {
+  display: flex;
+  flex-direction: column;
+  width: 90%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-bottom: 4rem;
+}
+
+/* --- Question Content Section --- */
+#questionContent {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 12px;
+  padding: 2rem;
+}
+
+#questionPrompt {
+  text-align: left;
+}
+
+#questionPrompt h4 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.5;
+  max-width: 90%;
+  margin-bottom: 0.25rem;
+}
+
+#questionPrompt p {
+  color: #b8b8b8;
+  font-size: 0.95rem;
+  margin-left: 0;
+  text-align: left;
+}
+
+/* --- Tabs --- */
+#tabs {
+  display: flex;
+  gap: 0.75rem;
+}
+
+#tabs button {
+  background: rgba(255,255,255,0.05);
+  border: none;
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  color: #bbb;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+#tabs button.active,
+#tabs button:hover {
+  background: linear-gradient(90deg, rgba(199,63,197,0.7), rgba(79,182,255,0.7));
+  color: #fff;
+}
+
+/* --- Approach Notepad --- */
+#notepad {
+  width: 100%;
+  min-height: 200px;
+  background: rgba(255,255,255,0.03);
+  color: white;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 8px;
+  padding: 1rem;
+  resize: vertical;
+  font-family: 'Satoshi', monospace;
+  line-height: 1.5;
+}
+
+/* --- Ace Editor --- */
+#aceEditor {
+  width: 100%;
+  height: 400px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.08);
+  overflow: hidden;
+  background: #111;
+  cursor: text !important;
+}
+
+#aceEditor * {
+  cursor: text !important;
+}
+
+/* --- Language Dropdown --- */
+#codeControls {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.5rem;
+}
+
+#languageSelect {
+  background: rgba(255,255,255,0.1);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+/* --- Buttons --- */
+#actionButtons {
+  display: flex;
+  justify-content: flex-start;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.btn-primary,
+.btn-secondary {
+  background: linear-gradient(90deg, rgba(199,63,197,0.7), rgba(79,182,255,0.7));
+  color: white;
+  font-weight: 600;
+  padding: 0.6rem 1.25rem;
+  border: none;
+  border-radius: 50px;
+  cursor: pointer;
+  transition: 0.25s ease;
+}
+
+.btn-secondary {
+  background: rgba(255,255,255,0.1);
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+}
+
+.btn-secondary:hover {
+  background: rgba(255,255,255,0.15);
+}
+
+#aceEditor {
+  position: relative;
+  z-index: 5;
+  background: #111 !important;
+}
+
+.ace_content {
+  color: white !important;
+}
+
+/* --- Timer & Status --- */
+.status-badge {
+  margin-left: 4rem;
+  margin-top: 0.5rem;
+}
+
+.interview-timer {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-left: 4rem;
+  margin-top: 0.5rem;
+  font-family: 'Inter', sans-serif;
+}
+
+.timer-label {
+  color: #a0a0a0;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05rem;
+}
+
+.timer-value {
+  color: #00c6ff;
+  font-size: 1.4rem;
+  font-weight: 600;
+  font-family: 'Satoshi', monospace;
+}
+
+/* --- Progress Bar --- */
+.progress-container {
+  width: 90%;
+  margin: 1rem auto 2rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.progress-bar {
+  flex: 1;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, rgba(199,63,197,0.8), rgba(79,182,255,0.8));
+  transition: width 0.3s ease;
+}
+
+.progress-text {
+  color: #a0a0a0;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+/* --- Step Indicator --- */
+.step-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.step-label {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.step-warning {
+  font-size: 0.85rem;
+  color: #ffa500;
+}
+
+/* --- Editor Overlay --- */
+.editor-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.editor-overlay-content {
+  text-align: center;
+  padding: 2rem;
+}
+
+.editor-overlay-content p {
+  color: #fff;
+  font-size: 1rem;
+  margin-bottom: 1rem;
+}
+
+.btn-overlay {
+  background: linear-gradient(90deg, rgba(199,63,197,0.7), rgba(79,182,255,0.7));
+  color: white;
+  font-weight: 600;
+  padding: 0.6rem 1.25rem;
+  border: none;
+  border-radius: 50px;
+  cursor: pointer;
+  transition: 0.25s ease;
+}
+
+.btn-overlay:hover {
+  opacity: 0.9;
+}
+
+/* --- Action Buttons Group --- */
+.action-buttons-group {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.hint-text {
+  color: #a0a0a0;
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+/* --- Mic Controls Container --- */
+.mic-controls-container {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.mic-status {
+  font-size: 0.85rem;
+  color: #a0a0a0;
+}
+
+.mic-status-listening {
+  color: #ff4444;
+}
+
+.mic-status-error {
+  color: #ff6b6b;
+}
+
+.interim-transcript-chip {
+  background: rgba(79, 182, 255, 0.15);
+  border: 1px solid rgba(79, 182, 255, 0.3);
+  border-radius: 6px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+  color: #b8e6ff;
+  max-width: 300px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --- Step Check --- */
+.step-check {
+  font-size: 0.85rem;
+  color: #4caf50;
+  margin-left: 0.5rem;
+}
+
+/* --- Navigation Buttons --- */
+.navigation-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* --- Future Question Styling --- */
+.question-item.future {
+  opacity: 0.3 !important;
+}
+
+/* --- Hidden tab content (keep mounted to prevent flicker) --- */
+.tab-content.hidden {
+  display: none;
+}
+
+.tab-content.active {
+  display: block;
+}
+
+/* --- Complexity Input Container --- */
+.complexity-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.complexity-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.complexity-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.complexity-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  padding: 0.6rem 0.75rem;
+  color: #fff;
+  font-size: 0.95rem;
+  font-family: 'Satoshi', monospace;
+  transition: all 0.2s ease;
+}
+
+.complexity-input:focus {
+  outline: none;
+  border-color: rgba(79, 182, 255, 0.6);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 2px rgba(79, 182, 255, 0.2);
+}
+
+.complexity-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.complexity-input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+@media (max-width: 768px) {
+  .complexity-container {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- Question Item States --- */
+.question-item.disabled {
+  cursor: not-allowed !important;
+}
+
+.question-item .checkmark {
+  color: #4caf50;
+  margin-left: 0.5rem;
+}
+
+/* --- Ace Editor Container --- */
+#aceEditorContainer {
+  position: relative;
+}
+
+#aceEditorContainer .ace_editor {
+  border-radius: 8px;
+}
+
+/* --- Screen Reader Only --- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* --- Responsive --- */
+@media (max-width: 1024px) {
+  #interviewContainer {
+    grid-template-columns: 1fr;
+  }
+  #questionList {
+    height: auto;
+  }
+}
+  

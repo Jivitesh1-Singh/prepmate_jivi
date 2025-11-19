@@ -1,0 +1,252 @@
+/* Global reset moved to layout.css */
+
+/* Signup-specific layout */
+body.signup-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#authContainer {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 2rem;
+}
+
+#formWrapper {
+    background-color: white;
+    padding: 3rem 2.5rem;
+    border-radius: 1rem;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    width: 100%;
+    max-width: 28rem;
+    text-align: center;
+}
+
+#title {
+    font-size: 2.5rem;
+    font-weight: 400;
+    letter-spacing: 0.1rem;
+    margin-bottom: 1.5rem;
+}
+
+/* Tab Styling */
+#authTabs {
+    display: flex;
+    margin-bottom: 2rem;
+    background-color: #f5f5f5;
+    border-radius: 0.5rem;
+    padding: 0.25rem;
+}
+
+.tab-btn {
+    flex: 1;
+    padding: 0.75rem 1rem;
+    border: none;
+    background-color: transparent;
+    border-radius: 0.25rem;
+    font-weight: 600;
+    letter-spacing: 0.05rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.tab-btn.active {
+    background-color: white;
+    color: black;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.tab-btn:not(.active) {
+    color: #666;
+}
+
+.tab-btn:hover:not(.active) {
+    color: #333;
+}
+
+/* Tab Content */
+.tab-content {
+    display: none;
+}
+
+.tab-content.active {
+    display: block;
+    animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.subtitle {
+    font-size: 1rem;
+    font-weight: 200;
+    font-style: italic;
+    letter-spacing: 0.1rem;
+    margin-bottom: 2rem;
+    color: #666;
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.inputGroup {
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+}
+
+.inputGroup label {
+    font-weight: 600;
+    letter-spacing: 0.05rem;
+    margin-bottom: 0.5rem;
+    color: #333;
+}
+
+.inputGroup input {
+    padding: 0.875rem 1rem;
+    border: 2px solid #e0e0e0;
+    border-radius: 0.5rem;
+    font-size: 1rem;
+    font-family: sans-serif;
+    transition: border-color 0.3s ease;
+    background-color: #fafafa;
+}
+
+.inputGroup input:focus {
+    outline: none;
+    border-color: rgb(3, 112, 214);
+    background-color: white;
+}
+
+.inputGroup input:hover {
+    border-color: #ccc;
+}
+
+/* Button Styling */
+.auth-btn {
+    color: white;
+    border: none;
+    padding: 0.875rem 1.5rem;
+    border-radius: 2rem;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.05rem;
+    cursor: pointer;
+    margin-top: 1rem;
+    box-shadow: 1px 1px 5px 1px rgba(0, 0, 0, 0.4);
+    transition: opacity 0.3s ease;
+}
+
+.auth-btn:not(.login-btn) {
+    background-color: black;
+}
+
+.login-btn {
+    background-color: rgb(3, 112, 214);
+}
+
+.auth-btn:hover {
+    opacity: 0.85;
+}
+
+#backLink {
+    font-size: 0.85rem;
+    margin-top: 1rem;
+}
+
+#backLink a {
+    color: #888;
+    text-decoration: none;
+    font-weight: 300;
+    transition: color 0.3s ease;
+}
+
+#backLink a:hover {
+    color: #555;
+    text-decoration: underline;
+}
+
+/* Profile Section Styling */
+#profileSection {
+    margin-top: 2rem;
+    padding-top: 2rem;
+    border-top: 1px solid #e0e0e0;
+}
+
+.profile-btn {
+    background-color: #28a745;
+    color: white;
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: 1rem;
+    transition: opacity 0.3s ease;
+}
+
+.profile-btn:hover {
+    opacity: 0.85;
+}
+
+#profile {
+    background-color: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    text-align: left;
+    font-size: 0.875rem;
+    white-space: pre-wrap;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+/* Loading states */
+.auth-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Error styling */
+.error-message {
+    color: #dc3545;
+    font-size: 0.875rem;
+    margin-top: 0.5rem;
+    text-align: center;
+}
+
+.success-message {
+    color: #28a745;
+    font-size: 0.875rem;
+    margin-top: 0.5rem;
+    text-align: center;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    #formWrapper {
+        padding: 2rem 1.5rem;
+        margin: 1rem;
+    }
+    
+    #title {
+        font-size: 2rem;
+    }
+    
+    .subtitle {
+        font-size: 0.9rem;
+    }
+    
+    .tab-btn {
+        font-size: 0.9rem;
+    }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "prep-mate-backend",
+  "version": "1.0.0",
+  "description": "PrepMate backend - auth (MERN starter)",
+  "main": "server.js",
+  "engines": {
+    "node": ">=16"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js --watch .",
+    "lint": "echo \"no linter configured\"",
+    "test": "mocha \"tests/**/*.test.js\""
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.864.0",
+    "@google/generative-ai": "^0.24.1",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.1",
+    "express": "^5.1.0",
+    "form-data": "^4.0.4",
+    "jsonwebtoken": "^9.0.2",
+    "mammoth": "^1.10.0",
+    "mongodb": "^6.18.0",
+    "mongoose": "^8.17.1",
+    "multer": "^2.0.2",
+    "node-fetch": "^2.7.0",
+    "pdf-parse": "^1.1.1",
+    "express-fileupload": "^1.5.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10",
+    "mocha": "^10.0.0",
+    "supertest": "^6.0.0"
+  }
+}

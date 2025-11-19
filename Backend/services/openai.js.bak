@@ -1,0 +1,623 @@
+// Backend/services/openai.js (Gemini-only backend)
+const { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } = require('@google/generative-ai');
+
+// --- Model discovery + fallback helpers ---
+function authHeader() {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error('GEMINI_API_KEY is not set');
+  return { 'x-goog-api-key': key };
+}
+
+async function listModels() {
+  const base = process.env.GENERATIVE_API_BASE || 'https://generativelanguage.googleapis.com/v1beta';
+  const url = `${base}/models`;
+  const res = await fetch(url, { headers: authHeader() });
+  if (!res.ok) {
+    const t = await res.text();
+    return { ok: false, status: res.status, raw: t };
+  }
+  const json = await res.json();
+  return { ok: true, models: json.models || [] };
+}
+
+function pickModelFromList(models) {
+  if (!Array.isArray(models)) return null;
+  // Prefer gemini-1.5, otherwise any model supporting generateContent
+  const preferred = models.find(m => /gemini-1\.5/i.test(m.name));
+  if (preferred) return preferred.name;
+  const anyGen = models.find(m => (m.supportedGenerationMethods || []).includes('generateContent'));
+  return anyGen ? anyGen.name : null;
+}
+
+async function generateContentWithFallback(genAI, modelName, contents, generationConfig, safetySettings) {
+  const baseArgs = { contents, generationConfig, safetySettings };
+  try {
+    const model = genAI.getGenerativeModel({ model: modelName });
+    const result = await model.generateContent(baseArgs);
+    return { ok: true, result };
+  } catch (err) {
+    // 404 -> list models and retry once with a discovered model
+    const msg = String(err?.message || err);
+    if (/404|not found/i.test(msg)) {
+      try {
+        const lm = await listModels();
+        if (!lm.ok) return { ok: false, error: `ListModels failed ${lm.status}`, raw: lm.raw };
+        const picked = pickModelFromList(lm.models);
+        if (!picked) return { ok: false, error: 'No compatible models available from ListModels' };
+        const model = genAI.getGenerativeModel({ model: picked });
+        const result = await model.generateContent(baseArgs);
+        return { ok: true, result, modelUsed: picked };
+      } catch (e2) {
+        return { ok: false, error: e2?.message || e2 };
+      }
+    }
+    return { ok: false, error: msg };
+  }
+}
+
+async function chatCompletion(messages, opts = {}) {
+  // messages: [{role:'system'|'user'|'assistant', content: '...'}]
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!geminiKey) throw new Error('GEMINI_API_KEY is not set');
+  const genAI = new GoogleGenerativeAI(geminiKey);
+  const geminiModelName = opts.model || process.env.GEMINI_MODEL || 'models/gemini-1.5-flash';
+
+  // Combine messages into one prompt (Gemini single-turn)
+  const prompt = messages.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n');
+
+  // Use model discovery fallback wrapper
+  const genArgs = {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: opts.temperature ?? 0.2,
+      maxOutputTokens: opts.max_tokens ?? 800,
+      responseMimeType: opts.response_mime,
+      responseSchema: opts.response_schema
+    },
+    safetySettings: opts.safetySettings
+  };
+
+  // Attempt 1: as-is or with deterministic retry, then listModels fallback
+  let attempt = await generateContentWithFallback(genAI, geminiModelName, genArgs.contents, genArgs.generationConfig, genArgs.safetySettings);
+  if (!attempt.ok) {
+    const deterministic = { ...genArgs.generationConfig, temperature: 0 };
+    attempt = await generateContentWithFallback(genAI, geminiModelName, genArgs.contents, deterministic, genArgs.safetySettings);
+  }
+  if (!attempt.ok) {
+    console.error('Gemini generateContent fallback failed:', attempt.error);
+    return '';
+  }
+  const result = attempt.result;
+  let text = null;
+  try { text = result?.response?.text?.(); } catch(_) {}
+  if (!text) {
+    const parts = result?.response?.candidates?.[0]?.content?.parts;
+    if (Array.isArray(parts)) text = parts.map(p => p?.text).filter(Boolean).join('\n');
+  }
+  if (!text && typeof result?.response === 'string') text = result.response;
+  return text || '';
+}
+
+// Safer JSON extraction: balanced substring scan; no destructive repairs
+function parseJsonFromText(maybeJsonText) {
+  if (!maybeJsonText || typeof maybeJsonText !== 'string') {
+    console.error('AI response empty or not a string.');
+    return null;
+  }
+  let text = maybeJsonText.trim();
+  console.info('parseJsonFromText: preview ->', text.substring(0, 1500));
+  const fenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    text = fenceMatch[1].trim();
+    console.info('parseJsonFromText: stripped code fence preview ->', text.substring(0, 1500));
+  }
+  function findBalancedSubstring(s) {
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] !== '{' && s[i] !== '[') continue;
+      const openChar = s[i];
+      const closeChar = openChar === '{' ? '}' : ']';
+      let depth = 0;
+      for (let j = i; j < s.length; j++) {
+        const c = s[j];
+        if (c === '"' || c === '\'') {
+          const quote = c; j++;
+          while (j < s.length && s[j] !== quote) { if (s[j] === '\\') j++; j++; }
+          continue;
+        }
+        if (c === openChar) depth++;
+        else if (c === closeChar) depth--;
+        if (depth === 0) return { start: i, end: j + 1 };
+      }
+    }
+    return null;
+  }
+  const balanced = findBalancedSubstring(text);
+  if (!balanced) {
+    console.warn('parseJsonFromText: no balanced JSON substring found (len', text.length, ')');
+    return null;
+  }
+  const candidate = text.substring(balanced.start, balanced.end).trim();
+  try {
+    return JSON.parse(candidate);
+  } catch (e) {
+    console.error('parseJsonFromText: JSON.parse failed:', e.message);
+    console.error('parseJsonFromText: candidate preview:', candidate.substring(0, 1500));
+    return null;
+  }
+}
+
+// Helper function for resume-based questions
+async function generateResumeQuestions(resumeText, jobTitle = null, opts = {}) {
+  const systemPrompt = `You are an expert interviewer. Generate 5 relevant interview questions based on the candidate's resume. 
+  
+  Guidelines:
+  - Questions should be specific to the candidate's experience and skills
+  - Mix of technical and behavioral questions
+  - Questions should be clear and actionable
+  - Focus on recent experience and key skills
+  
+  ${jobTitle ? `Target role: ${jobTitle}` : ''}
+  
+  Return only the questions, one per line, numbered 1-5.`;
+
+  const userPrompt = `Resume content:
+${resumeText}
+
+Generate 5 interview questions:`;
+
+  return await chatCompletion([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ], { max_tokens: 600, temperature: 0.3, ...opts });
+}
+
+// Helper function for skill extraction
+async function extractSkillsFromResume(resumeText, opts = {}) {
+  const systemPrompt = `Extract technical skills and technologies from the resume. 
+  
+  Return a JSON array of skills, categorized as:
+  - Programming Languages
+  - Frameworks & Libraries
+  - Databases
+  - Tools & Platforms
+  - Other Skills
+  
+  Format: {"programming": [], "frameworks": [], "databases": [], "tools": [], "other": []}`;
+
+  const userPrompt = `Extract skills from this resume:
+${resumeText}`;
+
+  const response = await chatCompletion([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ], { max_tokens: 400, temperature: 0.1, ...opts });
+
+  try {
+    return parseJsonFromText(response);
+  } catch (error) {
+    console.error('Failed to parse skills JSON:', error);
+    return { programming: [], frameworks: [], databases: [], tools: [], other: [] };
+  }
+}
+
+// Helper function for interview feedback
+async function generateInterviewFeedback(question, userAnswer, resumeContext = '', opts = {}) {
+  const systemPrompt = `You are an expert interviewer providing constructive feedback on interview responses.
+  
+  Provide feedback that is:
+  - Constructive and helpful
+  - Specific to the answer given
+  - Encouraging but honest
+  - Actionable for improvement
+  
+  Keep feedback concise (2-3 sentences).`;
+
+  const userPrompt = `Question: ${question}
+Answer: ${userAnswer}
+${resumeContext ? `Resume Context: ${resumeContext}` : ''}
+
+Provide feedback:`;
+
+  return await chatCompletion([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ], { max_tokens: 200, temperature: 0.4, ...opts });
+}
+
+// NEW: Parse resume and extract skills + projects
+async function parseResumeSkillsAndProjects(resumeText, opts = {}) {
+  const systemPrompt = `You are a structured resume parser. Given a candidate resume text, return strictly JSON with:
+{
+  "skills": ["skill1","skill2", ...],
+  "projects": [
+    {
+      "title": "Short project title",
+      "description": "One-sentence description of what the project does and candidate's role",
+      "technologies": ["tech1","tech2"],
+      "focus": "backend|frontend|fullstack|ml|data|devops|other",
+      "link": "optional URL or null"
+    }
+  ]
+}
+Only output valid JSON. Make skills concise and prioritize the most important ones (languages, frameworks, infra).`;
+
+  const userPrompt = `Parse this resume and extract skills and projects:
+${resumeText}`;
+
+  const response = await chatCompletion([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ], { max_tokens: 800, temperature: 0.1, ...opts });
+
+  try {
+    return parseJsonFromText(response);
+  } catch (error) {
+    console.error('Failed to parse resume JSON:', error);
+    return { skills: [], projects: [] };
+  }
+}
+
+// NEW: Generate structured questions for resume-based quiz
+async function generateResumeQuizQuestions(skills, projects, opts = {}) {
+  const systemPrompt = `You are an interview question generator. Input: JSON with "skills" and "projects". Output: a JSON array of exactly 5 question objects. Each object must contain:
+{ "qid":"unique-string", "question":"the question text", "topic":"single topic", "difficulty":"easy|medium|hard", "expected_answer":"short bullet-summary of expected points", "rubric_points":["point1","point2","point3"] }
+Return JSON only.`;
+
+  const userPrompt = `Generate 5 questions based on these skills and projects:
+Skills: ${JSON.stringify(skills)}
+Projects: ${JSON.stringify(projects)}`;
+
+  const response = await chatCompletion([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ], { max_tokens: 800, temperature: 0.3, ...opts });
+
+  try {
+    return parseJsonFromText(response);
+  } catch (error) {
+    console.error('Failed to parse questions JSON:', error);
+    return [];
+  }
+}
+
+// NEW: Generate structured questions for topic-based quiz
+async function generateTopicQuizQuestions(topics, opts = {}) {
+  const systemPrompt = `You are an interview question generator. Input: array of topics. Output: a JSON array of exactly 5 question objects. Each object must contain:
+{ "qid":"unique-string", "question":"the question text", "topic":"single topic", "difficulty":"easy|medium|hard", "expected_answer":"short bullet-summary of expected points", "rubric_points":["point1","point2","point3"] }
+Return JSON only.`;
+
+  const userPrompt = `Generate 5 questions covering these topics:
+Topics: ${JSON.stringify(topics)}`;
+
+  const response = await chatCompletion([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ], { max_tokens: 800, temperature: 0.3, ...opts });
+
+  try {
+    return parseJsonFromText(response);
+  } catch (error) {
+    console.error('Failed to parse topic questions JSON:', error);
+    return [];
+  }
+}
+
+// NEW: Grade test answers
+async function gradeTestAnswers(questions, opts = {}) {
+  const systemPrompt = `You are an automated grader. Input: JSON array of items {qid, question, expected_answer, userAnswer}.
+For each item return { "qid": "string", "score": number, "feedback": "string" } where score is a float between 0 and 1. Feedback is 1-2 lines of improvement suggestions. Output valid JSON array only.`;
+
+  const userPrompt = `Grade these answers:
+${JSON.stringify(questions)}`;
+
+  const response = await chatCompletion([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ], { max_tokens: 600, temperature: 0.1, ...opts });
+
+  try {
+    return parseJsonFromText(response);
+  } catch (error) {
+    console.error('Failed to parse grading JSON:', error);
+    return questions.map(q => ({ qid: q.qid, score: 0, feedback: 'Grading failed' }));
+  }
+}
+
+// NEW: Generate interview questions (warmup + behavioral + 2 coding)
+async function generateInterviewQuestions(source, resumeText = null, topic = null, difficulty = "medium", opts = {}) {
+  const systemPrompt = `You are an interview question generator. Generate exactly 4 interview questions as VALID JSON ONLY (no markdown, no prose). Produce them in THIS ORDER with roles:
+1) warmup
+2) behavioral
+3) dsa
+4) dsa
+
+Rules:
+- No markdown or backticks anywhere
+- Keep each field under 200 characters
+- expected_answer MUST be a single line (no newlines); use semicolons to separate points
+- rubric MUST be exactly 3 short phrases
+
+Each object MUST have this shape:
+{
+  "qid": "unique-string",
+  "role": "warmup|behavioral|dsa",
+  "prompt": "question text",
+  "languageHint": "optional string or null",
+  "expected_answer": "short bullet points as a single string",
+  "rubric": ["bullet1","bullet2","bullet3"]
+}`;
+
+  const payload = {
+    source,
+    resumeText: resumeText || "",
+    topic: topic || "",
+    difficulty
+  };
+
+  const userPrompt = `Context for questions:\nSource: ${source}\n${source === 'resume' ? `Resume (truncated): ${resumeText.substring(0, 600)}...` : `Topic: ${topic}`}\nDifficulty: ${difficulty}\nFollow the rules strictly.`;
+
+  console.log('Generating interview questions with Gemini...');
+  
+  const response = await chatCompletion([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ], { 
+    max_tokens: 1200, 
+    temperature: opts.temperature ?? 0,
+    model: process.env.GEMINI_MODEL,
+    safetySettings: [
+      { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+    ],
+    ...opts 
+  });
+
+  console.log('Raw Gemini response:', response);
+
+  try {
+    let questions = parseJsonFromText(response);
+    // Normalize shape safely even if parsing returned null or a single object
+    if (!questions) questions = [];
+    if (!Array.isArray(questions) && questions && Array.isArray(questions.questions)) {
+      questions = questions.questions;
+    }
+    if (!Array.isArray(questions)) {
+      questions = questions ? [questions] : [];
+    }
+    
+    // Helper to classify role from content
+    const classifyRole = (q) => {
+      const roleText = (q.role || '').toString().toLowerCase();
+      const text = [q.prompt, q.expected_answer].filter(Boolean).join(' ').toLowerCase();
+      if (roleText.includes('warmup') || /introduce|about yourself|background|overview|experience overview|tell me about/i.test(text)) {
+        return 'warmup';
+      }
+      if (roleText.includes('behavior') || /team|conflict|challenge|stakeholder|deadline|communication|lead|worked with|bug you faced|how did you/i.test(text)) {
+        return 'behavioral';
+      }
+      return 'dsa';
+    };
+
+    // Normalize and classify
+    questions.forEach(q => {
+      if (q.expected_answer && Array.isArray(q.expected_answer)) {
+        q.expected_answer = q.expected_answer.join('; ');
+      }
+      if (!q.qid) q.qid = `q_${Date.now()}_${Math.random()}`;
+      if (!q.prompt) q.prompt = 'Question text missing';
+      if (!q.expected_answer) q.expected_answer = 'Expected answer missing';
+      if (!Array.isArray(q.rubric)) q.rubric = ['Clarity', 'Relevance', 'Completeness'];
+      else q.rubric = q.rubric.map(String);
+      // First pass classification
+      q.role = classifyRole(q);
+    });
+
+    // Enforce distribution: 1 warmup, 1 behavioral, 2 dsa (keep order)
+    const quota = ['warmup', 'behavioral', 'dsa', 'dsa'];
+    const buckets = { warmup: [], behavioral: [], dsa: [] };
+    questions.forEach((q, idx) => {
+      buckets[q.role]?.push({ q, idx });
+    });
+
+    const reassigned = new Set();
+    // Pass 1: fill each slot from matching bucket if available
+    for (let i = 0; i < Math.min(questions.length, quota.length); i++) {
+      const want = quota[i];
+      if (questions[i].role === want) continue;
+      const pool = buckets[want];
+      const candidate = pool?.find(p => !reassigned.has(p.idx));
+      if (candidate) {
+        questions[i].role = want;
+        reassigned.add(candidate.idx);
+      }
+    }
+
+    // Pass 2: for any remaining positions not matching quota, force assign
+    for (let i = 0; i < Math.min(questions.length, quota.length); i++) {
+      const want = quota[i];
+      if (questions[i].role !== want) {
+        questions[i].role = want;
+      }
+    }
+
+    // Normalize count to exactly 4 without hard failing
+    if (!Array.isArray(questions)) questions = [];
+    if (questions.length > 4) questions = questions.slice(0, 4);
+    if (questions.length < 4) {
+      const topicLabel = topic || (source === 'resume' ? 'resume-based' : 'general');
+      const fillers = [
+        { qid: `warmup_${Date.now()}`, role: 'warmup', prompt: `Tell me briefly about your experience related to ${topicLabel}.`, languageHint: '', expected_answer: 'Concise overview; relevant projects; key skills', rubric: ['Relevant summary','Clear communication','Highlights impact'] },
+        { qid: `behavioral_${Date.now()}`, role: 'behavioral', prompt: 'Describe a challenging problem you faced and how you resolved it.', languageHint: '', expected_answer: 'STAR format; concrete actions; measurable outcome', rubric: ['Situation/Task','Action','Result'] },
+        { qid: `dsa1_${Date.now()}`, role: 'dsa', prompt: 'DSA: Implement Two Sum and discuss time/space.', languageHint: 'Any', expected_answer: 'Hash map O(n); edge cases; complexity', rubric: ['Correctness','Complexity','Edge cases'] },
+        { qid: `dsa2_${Date.now()}`, role: 'dsa', prompt: 'DSA: Longest substring without repeating characters.', languageHint: 'Any', expected_answer: 'Sliding window O(n); track last index', rubric: ['Correctness','Complexity','Clarity'] }
+      ];
+      while (questions.length < 4) {
+        questions.push(fillers[questions.length]);
+      }
+    }
+
+    console.log('Successfully parsed questions:', questions.length);
+    return { questions, aiRaw: response };
+  } catch (error) {
+    console.error('Failed to parse interview questions JSON:', error);
+    console.error('Raw response that failed:', response);
+    // Always return a minimal valid set of 4 questions to avoid fallback in controller
+    const topicLabel = topic || (source === 'resume' ? 'resume-based' : 'general');
+    const fillers = [
+      { qid: `warmup_${Date.now()}`, role: 'warmup', prompt: `Tell me briefly about your experience related to ${topicLabel}.`, languageHint: '', expected_answer: 'Concise overview; relevant projects; key skills', rubric: ['Relevant summary','Clear communication','Highlights impact'] },
+      { qid: `behavioral_${Date.now()}`, role: 'behavioral', prompt: 'Describe a challenging problem you faced and how you resolved it.', languageHint: '', expected_answer: 'STAR format; concrete actions; measurable outcome', rubric: ['Situation/Task','Action','Result'] },
+      { qid: `dsa1_${Date.now()}`, role: 'dsa', prompt: 'DSA: Implement Two Sum and discuss time/space.', languageHint: 'Any', expected_answer: 'Hash map O(n); edge cases; complexity', rubric: ['Correctness','Complexity','Edge cases'] },
+      { qid: `dsa2_${Date.now()}`, role: 'dsa', prompt: 'DSA: Longest substring without repeating characters.', languageHint: 'Any', expected_answer: 'Sliding window O(n); track last index', rubric: ['Correctness','Complexity','Clarity'] }
+    ];
+    // Optionally, if temperature not 0, try once more, but still return fillers in parallel
+    if (opts.temperature !== 0) {
+      console.log('Retrying with temperature 0...');
+      try {
+        const retry = await generateInterviewQuestions(source, resumeText, topic, difficulty, { ...opts, temperature: 0 });
+        if (retry && Array.isArray(retry.questions) && retry.questions.length === 4) return retry;
+      } catch (e) { /* ignore and return fillers below */ }
+    }
+    return { questions: fillers, aiRaw: response };
+  }
+}
+
+// NEW: Grade interview answers (batch)
+async function gradeInterviewAnswers(questions, opts = {}) {
+  const systemPrompt = `You are an automated grader. Input is a JSON array of items with: { "qid", "prompt", "expected_answer", "userApproach", "userCode" }.
+For each item return an object: { "qid", "score", "feedback" }.
+- score: number between 0 and 1 (float).
+- feedback: 1-3 lines, actionable improvement suggestions.
+Return a JSON array only. Do not output any prose, preamble, or code fences. Ensure the response is valid JSON and not empty.`;
+
+  const userPrompt = JSON.stringify(questions);
+
+  let response;
+  try {
+    response = await chatCompletion([
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt }
+    ], { 
+      max_tokens: 800, 
+      temperature: 0.1,
+      model: process.env.GEMINI_GRADER_MODEL || process.env.GEMINI_MODEL,
+      // Relax safety to reduce chances of blocked responses during grading
+      safetySettings: [
+        { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+      ],
+      ...opts 
+    });
+  } catch (apiError) {
+    console.error('Grader API error:', apiError?.message || apiError);
+    return questions.map(q => ({ qid: q.qid, score: 0, feedback: 'Grading unavailable' }));
+  }
+
+  // Retry once with temperature 0 and relaxed safety if response is empty
+  if (!response || typeof response !== 'string' || response.trim().length === 0) {
+    let retry;
+    try {
+      retry = await chatCompletion([
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt }
+      ], { 
+        max_tokens: 800,
+        temperature: 0,
+        model: process.env.GEMINI_GRADER_MODEL || process.env.GEMINI_MODEL,
+        safetySettings: [
+          { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+          { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+          { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+          { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+        ]
+      });
+    } catch (apiError2) {
+      console.error('Grader API retry error:', apiError2?.message || apiError2);
+      return questions.map(q => ({ qid: q.qid, score: 0, feedback: 'Grading unavailable' }));
+    }
+    if (!retry || typeof retry !== 'string' || retry.trim().length === 0) {
+      // Return an explicit non-empty JSON string to parse
+      return questions.map(q => ({ qid: q.qid, score: 0, feedback: 'No response from grader' }));
+    }
+    try {
+      return parseJsonFromText(retry);
+    } catch (e) {
+      return questions.map(q => ({ qid: q.qid, score: 0, feedback: 'Grading parse error' }));
+    }
+  }
+
+  try {
+    return parseJsonFromText(response);
+  } catch (error) {
+    console.error('Failed to parse grading JSON:', error);
+    // Retry with temperature 0 for more deterministic output
+    if (opts.temperature !== 0) {
+      return await gradeInterviewAnswers(questions, { ...opts, temperature: 0 });
+    }
+    // Last resort: grade items individually to avoid truncation/safety blocks
+    console.warn('Batch grading failed; attempting per-question grading');
+    const perItemResults = [];
+    for (const q of questions) {
+      try {
+        const singleSystem = `You are an automated grader. Input is an object with: { "qid", "prompt", "expected_answer", "userApproach", "userCode" }.
+Return strictly JSON: { "qid": string, "score": number (0..1), "feedback": string }`;
+        const singleUser = JSON.stringify(q);
+        const r = await chatCompletion([
+          { role: 'system', content: singleSystem },
+          { role: 'user', content: singleUser }
+        ], { 
+          max_tokens: 300, 
+          temperature: 0,
+          model: process.env.GEMINI_GRADER_MODEL || process.env.GEMINI_MODEL,
+          safetySettings: [
+            { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+          ]
+        });
+        try {
+          const parsed = parseJsonFromText(r);
+          perItemResults.push({ qid: parsed.qid || q.qid, score: Number(parsed.score) || 0, feedback: parsed.feedback || 'No feedback' });
+        } catch (e2) {
+          perItemResults.push({ qid: q.qid, score: 0, feedback: 'Grading parse error' });
+        }
+      } catch (e1) {
+        perItemResults.push({ qid: q.qid, score: 0, feedback: 'Grading unavailable' });
+      }
+    }
+    return perItemResults;
+  }
+}
+
+// NEW: Generate hint for a question
+async function generateQuestionHint(question, opts = {}) {
+  const systemPrompt = `You are a helpful interviewer providing hints. Given a question, provide a brief, helpful hint (1-2 sentences) that guides the candidate without giving away the answer. Keep it encouraging and actionable.`;
+
+  const userPrompt = `Question: ${question}`;
+
+  const response = await chatCompletion([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ], { max_tokens: 150, temperature: 0.3, ...opts });
+
+  return response;
+}
+
+module.exports = { 
+  chatCompletion, 
+  generateResumeQuestions, 
+  extractSkillsFromResume, 
+  generateInterviewFeedback,
+  parseResumeSkillsAndProjects,
+  generateResumeQuizQuestions,
+  generateTopicQuizQuestions,
+  gradeTestAnswers,
+  // New functions for interview core
+  generateInterviewQuestions,
+  gradeInterviewAnswers,
+  generateQuestionHint
+};
